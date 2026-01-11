@@ -1,18 +1,37 @@
-# debase
+# debase - easily decode and defang IOCs in source code - v1.1.0
 
-A CLI tool to decode base64 strings in JavaScript files while preserving original formatting.
+![debase](debase-lowercase-logo.png)
+
+A CLI tool to decode base64 strings (especially IOCs) in JavaScript files while preserving original formatting. Great for security researcher that want to quickly translate encoded files, and defang them when necessary. 
+Also supports comments so you know what debase has done.  You can use this as a CLI tool or as a library.
+Works for JavaScript, Python, Ruby and PHP.
 
 ## Installation
 
-### Global installation
+### From source (recommended for now)
+
 ```bash
+# Clone or download the repository
+cd debase
+
+# Install globally
 npm install -g .
+
+# Verify installation
+debase --help
 ```
 
-### Local usage
-```bash
-node debase.js <file>
-```
+### Requirements
+
+- Node.js 14.0.0 or higher (for ES modules support)
+
+### Troubleshooting
+
+If you get an error about "Cannot use import statement outside a module", make sure:
+1. You're installing from the directory that contains both `debase.js` and `package.json`
+2. Your Node.js version is 14.0.0 or higher
+
+See [INSTALL.md](INSTALL.md) for detailed troubleshooting.
 
 ## Usage
 
@@ -106,6 +125,55 @@ debase input.js > output.js
 debase --defang malicious.js > defanged-output.js
 ```
 
+### Multi-Language Support
+
+Debase automatically detects the language from the file extension and uses appropriate patterns:
+
+**Python (.py):**
+```python
+# Before
+path = base64.b64decode(b'Li4v').decode()
+cmd = base64.b64decode('Y3VybA==')
+
+# After
+path = '../'
+cmd = 'curl'
+```
+
+**PHP (.php):**
+```php
+// Before
+$path = base64_decode('Li4v');
+$cmd = base64_decode('Y3VybA==');
+
+// After
+$path = '../';
+$cmd = 'curl';
+```
+
+**Ruby (.rb):**
+```ruby
+# Before
+path = Base64.decode64('Li4v')
+cmd = Base64.strict_decode64('Y3VybA==')
+
+# After
+path = '../'
+cmd = 'curl'
+```
+
+**Supported Languages:**
+- JavaScript/TypeScript (.js, .mjs, .cjs, .ts, .jsx, .tsx)
+- Python (.py)
+- PHP (.php)
+- Ruby (.rb)
+- Go (.go)
+- Shell/Bash (.sh, .bash)
+- Perl (.pl)
+- Java (.java)
+- C# (.cs)
+- Rust (.rs)
+
 ### Library Usage
 
 You can also import and use debase as a library in your Node.js projects:
@@ -142,6 +210,13 @@ console.log(commented);
 // Output:
 //   let path = '../';  // Decoded by debase
 
+// Decode Python code
+const pythonCode = `path = base64.b64decode(b'Li4v').decode()`;
+const decoded = decodeBase64Strings(pythonCode, { language: 'python' });
+console.log(decoded);
+// Output:
+//   path = '../'
+
 // Validate if a string is base64
 if (isValidBase64('SGVsbG8gV29ybGQ=')) {
   console.log('Valid base64!');
@@ -162,7 +237,8 @@ console.log(defanged);
 - Preserves original formatting and quotes
 - Options:
   - `defang` (boolean): If true, defangs URLs and IP addresses in decoded output (default: false)
-  - `addComments` (boolean): If true, adds `// Decoded by debase` to modified lines (default: false)
+  - `addComments` (boolean): If true, adds language-appropriate comments to modified lines (default: false)
+  - `language` (string): Force a specific language ('javascript', 'python', 'php', 'ruby', 'go', 'shell', 'perl') - auto-detected from file extension in CLI mode (default: 'javascript')
 
 **`isValidBase64(str: string): boolean`**
 - Validates whether a string is valid base64
@@ -200,16 +276,22 @@ The tool:
 
 ## Features
 
+- ✅ **Multi-language support** - JavaScript, Python, PHP, Ruby, Go, Shell, Perl, and more
 - ✅ Preserves original file formatting
 - ✅ Handles single quotes, double quotes, and backticks
 - ✅ Detects long base64 strings (20+ characters)
 - ✅ Detects short padded base64 strings (`=` or `==` padding is a strong signal)
 - ✅ Intelligently detects short suspicious base64 (path traversal, commands, modules)
-- ✅ Decodes `Buffer.from(data, 'base64')` patterns
-- ✅ Decodes `Buffer.from(data, 'base64').toString()` chains
-- ✅ Decodes `atob(data)` patterns
+- ✅ Decodes `Buffer.from(data, 'base64')` patterns (JavaScript)
+- ✅ Decodes `base64.b64decode()` patterns (Python)
+- ✅ Decodes `base64_decode()` patterns (PHP)
+- ✅ Decodes `Base64.decode64()` patterns (Ruby)
+- ✅ Decodes `base64.StdEncoding.DecodeString()` patterns (Go)
+- ✅ Decodes `base64 -d` patterns (Shell/Bash)
+- ✅ Decodes `atob(data)` patterns (JavaScript)
 - ✅ Decodes `'data'.toString()` patterns (common in obfuscated code)
 - ✅ Optional defanging of URLs and IP addresses for safe analysis
+- ✅ Language-specific comment syntax (// for JS, # for Python, etc.)
 - ✅ Validates base64 before decoding (avoids false positives)
 - ✅ Escapes special characters in decoded output
 - ✅ Works as both CLI tool and importable library
